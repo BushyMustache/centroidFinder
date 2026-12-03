@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const crypto = require('crypto');
+const multer = require('multer');
 
 const FFMPEG_PATH = process.env.FFMPEG_PATH;
 console.log('FFMPEG_PATH:', process.env.FFMPEG_PATH);
@@ -10,6 +11,44 @@ console.log('FFMPEG_PATH:', process.env.FFMPEG_PATH);
 const router = express.Router();
 
 const VIDEO_DIR = path.resolve(__dirname, '../../processor/sampleInput');
+
+
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        cb(null, VIDEO_DIR);
+    },
+
+    filename: (req, file, cb) => {
+        const extension = path.extname(file.originalname);
+        const name = path.basename(file.originalname, extension);
+
+        const safeName = name.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+        const uniqueName =
+            `${safeName}-${crypto.randomUUID()}${extension.toLowerCase()}`;
+
+        cb(null, uniqueName);
+    }
+});
+
+const upload = multer({
+    storage: storage,
+
+    limits: {
+        fileSize: 100000 * 1024 * 1024
+    },
+
+    fileFilter: (req, file, cb) => {
+        const allowedExtensions = /\.(mp4|mov|avi|mkv|webm)$/i;
+
+        if (!allowedExtensions.test(file.originalname)) {
+            return cb(new Error('Unsupported video format'));
+        }
+
+        cb(null, true);
+    }
+});
+
 
 const OUTPUT_DIR = path.resolve(
     __dirname,
@@ -338,5 +377,27 @@ router.get('/process/:jobId/status', (req, res) => {
         });
     }
 });
+
+router.post('/upload', (req, res) => {
+    upload.single('video')(req, res, (err) => {
+        if (err) {
+            return res.status(400).json({
+                error: err.message
+            });
+        }
+
+        if (!req.file) {
+            return res.status(400).json({
+                error: 'No video file provided'
+            });
+        }
+
+        return res.status(201).json({
+            message: 'Video uploaded successfully',
+            filename: req.file.filename
+        });
+    });
+});
+
 
 module.exports = router;
