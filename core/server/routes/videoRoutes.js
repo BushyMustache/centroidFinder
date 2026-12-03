@@ -250,6 +250,8 @@ router.post('/process/:filename', (req, res) => {
         fs.mkdirSync(jobOutputDir, { recursive: true });
 
         const javaProcess = spawn(JAVA_PATH, [
+            '--enable-native-access=ALL-UNNAMED',
+            '-Xss64m',
             '-jar',
             PROCESSOR_JAR,
             videoPath,
@@ -268,9 +270,20 @@ router.post('/process/:filename', (req, res) => {
 
         let errorOutput = '';
 
-        javaProcess.stderr.on('data', chunk => {
-            errorOutput += chunk.toString();
+        javaProcess.stdout.on('data', chunk => {
+            console.log('[Java stdout]:', chunk.toString());
         });
+
+        javaProcess.stderr.on('data', chunk => {
+            const message = chunk.toString();
+
+            errorOutput += message;
+            console.error('[Java stderr]:', message);
+        });
+
+        // javaProcess.stderr.on('data', chunk => {
+        //     errorOutput += chunk.toString();
+        // });
 
         javaProcess.on('error', err => {
             console.error(`Unable to start job ${jobId}:`, err);
@@ -284,7 +297,9 @@ router.post('/process/:filename', (req, res) => {
             }
         });
 
-        javaProcess.on('close', code => {
+        javaProcess.on('close', (code, signal) => {
+            // console.log('Java exit code:', code);
+            // console.log('Java exit signal:', signal);   
             // Retrieve this specific job from the Map.
             const job = jobs.get(jobId);
 
@@ -302,7 +317,7 @@ router.post('/process/:filename', (req, res) => {
                 }
             } else {
                 job.status = 'failed';
-                job.error = `Error processing video: ${errorOutput}`;
+                job.error = "Error processing video.";
             }
 
             // Save the updated job back into the Map.
