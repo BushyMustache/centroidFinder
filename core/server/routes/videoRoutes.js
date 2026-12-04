@@ -19,23 +19,17 @@ const storage = multer.diskStorage({
     },
 
     filename: (req, file, cb) => {
-        const extension = path.extname(file.originalname);
-        const name = path.basename(file.originalname, extension);
-
-        const safeName = name.replace(/[^a-zA-Z0-9_-]/g, '_');
-
-        const uniqueName =
-            `${safeName}-${crypto.randomUUID()}${extension.toLowerCase()}`;
-
-        cb(null, uniqueName);
+        const name = path.basename(file.originalname);
+        cb(null, name);
     }
+    
 });
 
 const upload = multer({
     storage: storage,
 
     limits: {
-        fileSize: 100000 * 1024 * 1024
+        fileSize: 100000 * 1024 * 1024 //100GB Video Limitation
     },
 
     fileFilter: (req, file, cb) => {
@@ -48,7 +42,6 @@ const upload = multer({
         cb(null, true);
     }
 });
-
 
 const OUTPUT_DIR = path.resolve(
     __dirname,
@@ -251,7 +244,7 @@ router.post('/process/:filename', (req, res) => {
 
         const javaProcess = spawn(JAVA_PATH, [
             '--enable-native-access=ALL-UNNAMED',
-            '-Xss64m',
+            '-Xss32m',
             '-jar',
             PROCESSOR_JAR,
             videoPath,
@@ -281,10 +274,6 @@ router.post('/process/:filename', (req, res) => {
             console.error('[Java stderr]:', message);
         });
 
-        // javaProcess.stderr.on('data', chunk => {
-        //     errorOutput += chunk.toString();
-        // });
-
         javaProcess.on('error', err => {
             console.error(`Unable to start job ${jobId}:`, err);
 
@@ -297,9 +286,7 @@ router.post('/process/:filename', (req, res) => {
             }
         });
 
-        javaProcess.on('close', (code, signal) => {
-            // console.log('Java exit code:', code);
-            // console.log('Java exit signal:', signal);   
+        javaProcess.on('close', (code) => {  
             // Retrieve this specific job from the Map.
             const job = jobs.get(jobId);
 
