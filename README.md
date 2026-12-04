@@ -1,7 +1,7 @@
 # Centoid Finder
 This app lets you find the largest centroid using a combination of color and threshold fields. 
 
-[gif]
+[gif] 
 
 # * How to setup *
 This program uses two programs seperate programs that utilize a backend and frontend with a framework called ffmpeg.
