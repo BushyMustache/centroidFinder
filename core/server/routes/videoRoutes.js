@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const crypto = require('crypto');
+const multer = require('multer');
 
 const FFMPEG_PATH = process.env.FFMPEG_PATH;
 console.log('FFMPEG_PATH:', process.env.FFMPEG_PATH);
@@ -10,6 +11,37 @@ console.log('FFMPEG_PATH:', process.env.FFMPEG_PATH);
 const router = express.Router();
 
 const VIDEO_DIR = path.resolve(__dirname, '../../processor/sampleInput');
+
+
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        cb(null, VIDEO_DIR);
+    },
+
+    filename: (req, file, cb) => {
+        const name = path.basename(file.originalname);
+        cb(null, name);
+    }
+    
+});
+
+const upload = multer({
+    storage: storage,
+
+    limits: {
+        fileSize: 100000 * 1024 * 1024 //100GB Video Limitation
+    },
+
+    fileFilter: (req, file, cb) => {
+        const allowedExtensions = /\.(mp4|mov|avi|mkv|webm)$/i;
+
+        if (!allowedExtensions.test(file.originalname)) {
+            return cb(new Error('Unsupported video format'));
+        }
+
+        cb(null, true);
+    }
+});
 
 const OUTPUT_DIR = path.resolve(
     __dirname,
@@ -211,6 +243,8 @@ router.post('/process/:filename', (req, res) => {
         fs.mkdirSync(jobOutputDir, { recursive: true });
 
         const javaProcess = spawn(JAVA_PATH, [
+            '--enable-native-access=ALL-UNNAMED',
+            '-Xss32m',
             '-jar',
             PROCESSOR_JAR,
             videoPath,
@@ -229,8 +263,15 @@ router.post('/process/:filename', (req, res) => {
 
         let errorOutput = '';
 
+        javaProcess.stdout.on('data', chunk => {
+            console.log('[Java stdout]:', chunk.toString());
+        });
+
         javaProcess.stderr.on('data', chunk => {
-            errorOutput += chunk.toString();
+            const message = chunk.toString();
+
+            errorOutput += message;
+            console.error('[Java stderr]:', message);
         });
 
         javaProcess.on('error', err => {
@@ -245,7 +286,7 @@ router.post('/process/:filename', (req, res) => {
             }
         });
 
-        javaProcess.on('close', code => {
+        javaProcess.on('close', (code) => {  
             // Retrieve this specific job from the Map.
             const job = jobs.get(jobId);
 
@@ -263,7 +304,7 @@ router.post('/process/:filename', (req, res) => {
                 }
             } else {
                 job.status = 'failed';
-                job.error = `Error processing video: ${errorOutput}`;
+                job.error = "Error processing video.";
             }
 
             // Save the updated job back into the Map.
@@ -338,5 +379,27 @@ router.get('/process/:jobId/status', (req, res) => {
         });
     }
 });
+
+router.post('/upload', (req, res) => {
+    upload.single('video')(req, res, (err) => {
+        if (err) {
+            return res.status(400).json({
+                error: err.message
+            });
+        }
+
+        if (!req.file) {
+            return res.status(400).json({
+                error: 'No video file provided'
+            });
+        }
+
+        return res.status(201).json({
+            message: 'Video uploaded successfully',
+            filename: req.file.filename
+        });
+    });
+});
+
 
 module.exports = router;
