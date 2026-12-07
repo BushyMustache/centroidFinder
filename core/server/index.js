@@ -12,7 +12,7 @@ const VIDEO_DIR = path.resolve(__dirname, '../processor/sampleInput');
 const RESULTS_DIR = path.resolve(__dirname, '../processor/sampleOutput/jobs');
 
 app.use('/results', express.static(RESULTS_DIR));
-app.use('/videos', express.static(VIDEO_DIR));
+app.use('/video-files', express.static(VIDEO_DIR));
 app.use('/api', videoRoutes);
 
 const PORT = process.env.PORT || 3000;
