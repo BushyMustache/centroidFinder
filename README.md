@@ -1,5 +1,5 @@
-# Centoid Finder
-This app lets you find the largest centroid using a combination of color and threshold fields. 
+# Centroid Finder
+This app lets you find the largest centroid using a combination of color and threshold fields.
 
 [gif]
 
@@ -27,6 +27,8 @@ This program uses two programs seperate programs that utilize a backend and fron
 - Then, run `npm i` to initialize the project
 
 ## Frontend setup (centroidFinderFrontend)
+- Here's the link to the frontend repo to download
+  https://github.com/BushyMustache/centroidFinderFrontend
 - In a new terminal, run `npm i` to initialize the project
 
 ## How to run the program after setup
