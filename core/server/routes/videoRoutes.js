@@ -178,7 +178,14 @@ router.post('/process', (req, res) => {
 // POSTs a video processing job
 router.post('/process/:filename', (req, res) => {
     const { filename } = req.params;
-    const { targetColor, threshold } = req.query;
+    const { 
+        targetColor,
+        threshold,
+        replacementEnabled = 'false',
+        sourceColor,
+        replacementColor,
+        replacementThreshold
+    } = req.query;
 
     // Validate required query parameters.
     if (targetColor === undefined || threshold === undefined) {
@@ -216,6 +223,63 @@ router.post('/process/:filename', (req, res) => {
         return res.status(400).json({
             error: 'Invalid threshold. Expected a non-negative integer.'
         });
+    }
+
+    // Validate whether color replacement is enabled.
+    if (
+        replacementEnabled !== 'true' &&
+        replacementEnabled !== 'false'
+    ) {
+        return res.status(400).json({
+            error: 'Invalid replacementEnabled. Expected true or false.'
+        });
+    }
+
+    const shouldReplaceColor = replacementEnabled === 'true';
+
+    let normalizedSourceColor = null;
+    let normalizedReplacementColor = null;
+    let numericReplacementThreshold = null;
+
+    // Only validate replacement settings when enabled.
+    if (shouldReplaceColor) {
+        if (
+            typeof sourceColor !== 'string' ||
+            typeof replacementColor !== 'string' ||
+            typeof replacementThreshold !== 'string' ||
+            replacementThreshold.trim() === ''
+        ) {
+            return res.status(400).json({
+                error: 'Missing or invalid color replacement parameters.'
+            });
+        }
+
+        normalizedSourceColor = sourceColor.replace(/^#/, '');
+        normalizedReplacementColor = replacementColor.replace(/^#/, '');
+
+        if (!/^[0-9a-fA-F]{6}$/.test(normalizedSourceColor)) {
+            return res.status(400).json({
+                error: 'Invalid sourceColor. Expected a six-digit hex color.'
+            });
+        }
+
+        if (!/^[0-9a-fA-F]{6}$/.test(normalizedReplacementColor)) {
+            return res.status(400).json({
+                error: 'Invalid replacementColor. Expected a six-digit hex color.'
+            });
+        }
+
+        numericReplacementThreshold = Number(replacementThreshold);
+
+        if (
+            !Number.isSafeInteger(numericReplacementThreshold) ||
+            numericReplacementThreshold < 0 ||
+            numericReplacementThreshold > 442
+        ) {
+            return res.status(400).json({
+                error: 'Invalid replacementThreshold. Expected an integer between 0 and 442.'
+            });
+        }
     }
 
     const videoPath = path.join(VIDEO_DIR, filename);
