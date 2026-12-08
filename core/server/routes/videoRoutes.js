@@ -306,7 +306,7 @@ router.post('/process/:filename', (req, res) => {
     try {
         fs.mkdirSync(jobOutputDir, { recursive: true });
 
-        const javaProcess = spawn(JAVA_PATH, [
+        const javaArgs = [
             '--enable-native-access=ALL-UNNAMED',
             '-Xss32m',
             '-jar',
@@ -315,7 +315,17 @@ router.post('/process/:filename', (req, res) => {
             jobOutputDir,
             normalizedColor,
             String(numericThreshold)
-        ]);
+        ];
+
+        if (shouldReplaceColor) {
+            javaArgs.push(
+                normalizedSourceColor,
+                normalizedReplacementColor,
+                String(numericReplacementThreshold)
+            );
+        }
+
+        const javaProcess = spawn(JAVA_PATH, javaArgs);
 
         // Save the job so its status can be checked later.
         jobs.set(jobId, {

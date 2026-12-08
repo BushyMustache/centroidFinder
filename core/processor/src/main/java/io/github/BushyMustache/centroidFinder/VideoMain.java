@@ -1,7 +1,7 @@
 package io.github.BushyMustache.centroidFinder;
 
-import java.util.List;
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * The main application for analyzing a video.
@@ -19,9 +19,11 @@ public class VideoMain {
 
         try {
             // Read the arguments passed by Express.
-            if (args.length != 4) {
+            if (args.length != 4 && args.length != 7) {
                 throw new IllegalArgumentException(
-                    "Expected: <videoPath> <outputDirectory> <targetColor> <threshold>"
+                    "Expected: <videoPath> <outputDirectory> <targetColor> <threshold>" +
+                    "<targetColor> <threshold> " +
+                    "[<sourceColor> <replacementColor> <replacementThreshold>]"
                 );
             }
 
@@ -29,9 +31,44 @@ public class VideoMain {
             Path outputDirectory = Path.of(args[1]);
             int targetColor = Integer.parseInt(args[2], 16);
             int threshold = Integer.parseInt(args[3]);
+            boolean replacementEnabled = args.length == 7;
+
+            int sourceColor = 0;
+            int replacementColor = 0;
+            int replacementThreshold = 0;
+
+            if (replacementEnabled) {
+                sourceColor = Integer.parseInt(args[4], 16);
+                replacementColor = Integer.parseInt(args[5], 16);
+                replacementThreshold = Integer.parseInt(args[6]);
+
+                if (replacementThreshold < 0 || replacementThreshold > 442) {
+                    throw new IllegalArgumentException(
+                        "Replacement threshold must be between 0 and 442."
+                    );
+                }
+            }
+
+            System.out.println("Color replacement enabled: " + replacementEnabled);
+
+            if (replacementEnabled) {
+                System.out.printf("Source color: #%06X%n", sourceColor);
+                System.out.printf("Replacement color: #%06X%n", replacementColor);
+                System.out.println("Replacement threshold: " + replacementThreshold);
+            }
 
             ColorDistanceFinder distanceFinder =
                 new EuclideanColorDistance();
+
+                ImageColorReplacer colorReplacer = null;
+                if (replacementEnabled) {
+                    colorReplacer = new DistanceImageColorReplacer(
+                        distanceFinder,
+                        sourceColor,
+                        replacementColor,
+                        replacementThreshold
+                    );
+                }
 
             ImageBinarizer binarizer =
                 new DistanceImageBinarizer(
@@ -43,7 +80,8 @@ public class VideoMain {
             ImageGroupFinder groupFinder =
                 new BinarizingImageGroupFinder(
                     binarizer,
-                    new DfsBinaryGroupFinder()
+                    new DfsBinaryGroupFinder(),
+                    colorReplacer
                 );
 
             VideoProcessor processor = new VideoProcessor(groupFinder);

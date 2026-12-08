@@ -14,6 +14,7 @@ import java.util.List;
 public class BinarizingImageGroupFinder implements ImageGroupFinder {
     private final ImageBinarizer binarizer;
     private final BinaryGroupFinder groupFinder;
+    private final ImageColorReplacer colorReplacer;
 
     /**
      * Constructs a BinarizingImageGroupFinder using the specified ImageBinarizer and BinaryGroupFinder.
@@ -22,8 +23,13 @@ public class BinarizingImageGroupFinder implements ImageGroupFinder {
      * @param groupFinder the BinaryGroupFinder used to find connected white pixel groups in the binary array
      */
     public BinarizingImageGroupFinder(ImageBinarizer binarizer, BinaryGroupFinder groupFinder) {
+        this(binarizer, groupFinder, null);
+    }
+
+    public BinarizingImageGroupFinder(ImageBinarizer binarizer, BinaryGroupFinder groupFinder, ImageColorReplacer colorReplacer) {
         this.binarizer = binarizer;
         this.groupFinder = groupFinder;
+        this.colorReplacer = colorReplacer;
     }
 
     /**
@@ -39,8 +45,9 @@ public class BinarizingImageGroupFinder implements ImageGroupFinder {
      */
     @Override
     public List<Group> findConnectedGroups(BufferedImage image) {
+        if(colorReplacer != null) image = colorReplacer.replaceColors(image);
+
         int[][] binaryImage = binarizer.toBinaryArray(image);
-        
         return groupFinder.findConnectedGroups(binaryImage);
     }
 }
