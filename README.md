@@ -1,7 +1,7 @@
 # Centroid Finder
 This app lets you find the largest group of pixels (centroid) using a combination of color and threshold fields. You can then process the video to get a .csv of the coordinates of that centroid.
 
-!<img src="centroid-finder.gif" width="600" alt="App Demo"> 
+<img src="centroid-finder.gif" width="600" alt="App Demo"> 
 
 # Current Limitations
 - Video resolution is limited to 1080p
