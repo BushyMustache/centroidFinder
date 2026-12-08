@@ -1,11 +1,14 @@
 package io.github.BushyMustache.centroidFinder;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -18,10 +21,13 @@ import org.junit.jupiter.api.Test;
  */
 public class BinarizingImageGroupFinderTest {
 
+    private final ColorDistanceFinder distanceFinder = new EuclideanColorDistance();
+
     private static final int BLACK = 0x000000;
     private static final int WHITE = 0xFFFFFF;
     private static final int RED = 0xFF0000;
     private static final int BLUE = 0x0000FF;
+    private static final int GREEN = 0x00FF00;
 
     // ---------- stubs ----------
 
@@ -289,5 +295,120 @@ public class BinarizingImageGroupFinderTest {
         };
         // two red pixels at x:0 and x:1 on row 0 -> size 2, x: 1/2 = 0, y: 0
         assertEquals(List.of(g(2, 0, 0)), realFinder(RED, 50).findConnectedGroups(imageOf(colors)));
+    }
+
+    // ------------- Testing Color Replacer Functionality
+    @Test
+    void testGroupDetectionWithColorReplacement() {
+        BufferedImage image = new BufferedImage(
+            3, 3, BufferedImage.TYPE_INT_RGB
+        );
+
+        image.setRGB(1, 1, RED);
+
+        ImageColorReplacer replacer =
+            new DistanceImageColorReplacer(
+                distanceFinder, RED, GREEN, 0
+            );
+
+        ImageBinarizer binarizer =
+            new DistanceImageBinarizer(
+                distanceFinder, GREEN, 10
+            );
+
+        ImageGroupFinder groupFinder =
+            new BinarizingImageGroupFinder(
+                binarizer,
+                new DfsBinaryGroupFinder(),
+                replacer
+            );
+
+        List<Group> groups =
+            groupFinder.findConnectedGroups(image);
+
+        assertEquals(1, groups.size());
+    }
+
+    @Test
+    void testGroupDetectionWithoutColorReplacement() {
+        BufferedImage image = new BufferedImage(
+            3, 3, BufferedImage.TYPE_INT_RGB
+        );
+
+        image.setRGB(1, 1, RED);
+
+        ImageBinarizer binarizer =
+            new DistanceImageBinarizer(
+                distanceFinder, GREEN, 10
+            );
+
+        ImageGroupFinder groupFinder =
+            new BinarizingImageGroupFinder(
+                binarizer,
+                new DfsBinaryGroupFinder()
+            );
+
+        List<Group> groups =
+            groupFinder.findConnectedGroups(image);
+
+        assertTrue(groups.isEmpty());
+    }
+
+    @Test
+    void testOriginalDetectionStillWorks() {
+        BufferedImage image = new BufferedImage(
+            3, 3, BufferedImage.TYPE_INT_RGB
+        );
+
+        image.setRGB(1, 1, RED);
+
+        ImageBinarizer binarizer =
+            new DistanceImageBinarizer(
+                distanceFinder, RED, 10
+            );
+
+        ImageGroupFinder groupFinder =
+            new BinarizingImageGroupFinder(
+                binarizer,
+                new DfsBinaryGroupFinder()
+            );
+
+        List<Group> groups =
+            groupFinder.findConnectedGroups(image);
+
+        assertEquals(1, groups.size());
+    }
+
+    @Test
+    void testReplacementCreatesConnectedGroup() {
+        BufferedImage image = new BufferedImage(
+            3, 3, BufferedImage.TYPE_INT_RGB
+        );
+
+        image.setRGB(0, 1, RED);
+        image.setRGB(1, 1, GREEN);
+        image.setRGB(2, 1, RED);
+
+        ImageColorReplacer replacer =
+            new DistanceImageColorReplacer(
+                distanceFinder, RED, GREEN, 0
+            );
+
+        ImageBinarizer binarizer =
+            new DistanceImageBinarizer(
+                distanceFinder, GREEN, 10
+            );
+
+        ImageGroupFinder groupFinder =
+            new BinarizingImageGroupFinder(
+                binarizer,
+                new DfsBinaryGroupFinder(),
+                replacer
+            );
+
+        List<Group> groups =
+            groupFinder.findConnectedGroups(image);
+
+        assertEquals(1, groups.size());
     }
 }
